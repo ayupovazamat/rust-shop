@@ -24,21 +24,18 @@ pub async fn auth(
     let telegram_id = tg_user["id"].as_u64().ok_or_else(|| laravel::abort(400))?.to_string();
     let first_name = tg_user["first_name"].as_str().unwrap_or("Telegram User").to_string();
 
-    // 1. Ищем запись о провайдере
     let existing_provider = OauthProvider::query()
         .filter(OauthProvider::provider.eq("telegram".to_string()) & OauthProvider::provider_id.eq(telegram_id.clone()))
         .first()
         .await?;
 
     let user = if let Some(provider) = existing_provider {
-        // 2. Если провайдер найден, безопасно получаем пользователя по его ID
         User::query()
             .filter(User::id.eq(provider.user_id))
             .first()
             .await?
             .ok_or_else(|| laravel::abort(500))?
     } else {
-        // 3. Создаём нового пользователя
         let new_user = create!(User {
             name: first_name.clone(),
             email: None,
@@ -47,7 +44,6 @@ pub async fn auth(
             password: None,
         }).await?;
 
-        // 4. Создаём запись о способе входа
         create!(OauthProvider {
             user_id: new_user.id,
             provider: "telegram".to_string(),
@@ -63,15 +59,16 @@ pub async fn auth(
         new_user
     };
 
-    let token = format!("tg_token_{}", user.id);
+    // Генерируем токен в том же формате, что и в src/http/handlers/auth.rs
+    let token = format!("web_token_{}", user.id);
 
     Ok(Json(json!({
         "success": true,
-        "message": "Authenticated successfully",
+        "message": "Authenticated successfully via Telegram",
         "user": {
             "id": user.id,
             "name": user.name,
         },
-        "token": token
+        "token": token // <-- Фронтенд сохранит этот токен
     })))
 }

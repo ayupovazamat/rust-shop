@@ -9,6 +9,7 @@ use crate::models::{User, Product};
 pub struct Cart {
     pub id: u64,
     pub user_id: Option<u64>,
+    pub session_id: Option<String>,
     pub product_id: u64,
     pub quantity: i64,
     pub custom_fields: Option<Value>,
