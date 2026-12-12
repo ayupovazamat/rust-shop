@@ -1,11 +1,14 @@
 use laravel::prelude::*;
 use serde_json::json;
-use crate::http::handlers::{cart, telegram};
+use crate::http::handlers::{cart, auth};
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
 
-    route.post("/telegram/auth", telegram::auth);
+    route.post("/register", auth::register);
+    route.post("/login", auth::login);
+    
+    //route.post("/telegram/auth", telegram::auth);
 
     // Группа маршрутов, требующих авторизации
     route.middleware(laravel::auth::Authenticate).group(|route| {
