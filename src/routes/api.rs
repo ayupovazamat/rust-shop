@@ -1,6 +1,6 @@
 use laravel::prelude::*;
 use serde_json::json;
-use crate::http::handlers::{cart, auth};
+use crate::http::handlers::{cart, order, auth};
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
@@ -16,5 +16,7 @@ pub fn routes(route: &mut Router) {
         route.post("/cart/add/{product}", cart::add_to_cart);
         route.put("/cart/update/{product}", cart::update_cart);
         route.delete("/cart/remove/{product}", cart::remove_from_cart);
+
+        route.post("/checkout", order::checkout);
     });
 }

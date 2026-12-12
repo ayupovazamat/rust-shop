@@ -25,8 +25,6 @@ pub async fn register(Valid(input): Valid<RegisterRequest>) -> laravel::Result<J
         email: Some(input.email),
         password: Some(hashed_password),
         phone: None,
-        telegram_id: None,
-        username: None,
     }).await?;
 
     let token = format!("web_token_{}", user.id);

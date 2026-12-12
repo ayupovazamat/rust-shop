@@ -1,24 +1,33 @@
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::hash::PasswordHash;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{Faker, IntoCreate, create, factory, model,HasMany};
 use laravel::time::Timestamp;
+
+use crate::models::OauthProvider;
 
 #[model]
 #[derive(Authenticatable)]
 pub struct User {
     pub id: u64,
-    pub name: String,
-    pub email: Option<String>, 
+    pub name: String,                    // Отображаемое имя (из OAuth или при регистрации)
+    pub email: Option<String>,           // Email (может быть null, если вход только через VK/Telegram)
+    pub phone: Option<String>,           // Телефон (nullable)
+    pub avatar: Option<String>,          // URL аватара из OAuth
+    
     pub email_verified_at: Option<Timestamp>,
-    pub phone: Option<String>,
+    
     #[serde(skip)]
-    pub password: Option<PasswordHash>,
-    pub telegram_id: Option<i64>,
-    pub username: Option<String>,
+    pub password: Option<PasswordHash>,  // null, если регистрация через OAuth
+    
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    // Один пользователь может иметь несколько способов входа
+    #[has_many]
+    pub oauth_providers: HasMany<OauthProvider>,
 }
 
 #[factory(User)]
