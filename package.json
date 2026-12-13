@@ -15,22 +15,24 @@
     },
     "dependencies": {
         "@inertiajs/react": "^3.8.0",
-        "@inertiajs/vite": "^3.8.0",
         "@tailwindcss/vite": "^4.3.3",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
-        "@vitejs/plugin-react": "^6.1.1",
-        "react": "^19.3.0",
-        "react-dom": "^19.3.0",
+        "axios": "^1.22.0",
+        "pinia": "^4.1.0",
         "tailwindcss": "^4.3.3",
-        "typescript": "^5.9.3",
-        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+        "vue": "^3.5.47",
+        "vue-router": "^5.7.1"
     },
     "devDependencies": {
-        "@types/node": "^22.13.5",
+        "@types/node": "^22.20.8",
+        "@vitejs/plugin-vue": "^6.1.1",
         "concurrently": "^10.0.6",
         "laravel-vite-plugin": "^3.2.0",
         "nodemon": "3.1.11",
+        "sass": "^1.109.0",
+        "typescript": "^6.0.3",
         "vite-plus": "1.8.0"
     },
     "overrides": {

@@ -1,12 +1,11 @@
-import inertia from '@inertiajs/vite';
-import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react';
+import vue from '@vitejs/plugin-vue';
 import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+import path from 'path';
 
 export default defineConfig({
     lint: {
-        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**'],
+        ignorePatterns: ['public/**', 'storage/**', 'target/**'],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
     },
     fmt: {
@@ -15,20 +14,24 @@ export default defineConfig({
         singleQuote: true,
         ignorePatterns: ['**/*.md', 'resources/views/**'],
     },
+    resolve: {
+        alias: {
+            '@': path.resolve(__dirname, './resources/js'),
+        },
+    },
     plugins: lazyPlugins(() => [
         laravel({
-            input: 'resources/js/app.tsx',
-            refresh: ['resources/views/**'],
-            // The Rust server uses HTTP by default.
+            input: ['resources/css/app.scss', 'resources/js/app.ts'],
+            refresh: ['resources/views/**', 'resources/js/**'],
             detectTls: false,
         }),
-        inertia(),
-        react(),
-        tailwindcss(),
+        vue(),
     ]),
     server: {
-        host: 'localhost',
-        // The app writes to storage/ and Cargo to target/: neither is a change to the frontend.
-        watch: { ignored: ['**/storage/**', '**/target/**'] },
+        host: 'test.rustshop.ru',
+        port: 5173,
+        watch: { 
+            ignored: ['**/storage/**', '**/target/**', '**/database/schema/**'] 
+        },
     },
 });

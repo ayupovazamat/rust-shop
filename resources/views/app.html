@@ -1,16 +1,29 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+        
+        <!-- SEO Meta Tags (будут перезаписываться Vue или бэкендом) -->
+        <title>{{ title | default("Rust Shop") }}</title>
+        <meta name="description" content="{{ description | default("Магазин цифровой валюты") }}">
+        
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link rel="stylesheet" href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600|instrument-serif:400,400i">
+        <link rel="stylesheet" href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600">
 
-        {{ vite_react_refresh() }}
-        {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx") }}
-        {{ inertia_head }}
+        <!-- Скрипт Telegram WebApp -->
+        <!--<script src="https://telegram.org/js/telegram-web-app.js"></script>-->
+
+        <!-- Подключение Vite (синтаксис шаблонизатора Rust) -->
+        {{ vite_react_refresh() }} <!-- Оставляем для HMR, он работает и с Vue -->
+        {{ vite("resources/js/app.ts", "resources/css/app.scss") }}
+        
+        <!-- Сюда бэкенд может инжектить начальные данные для SEO -->
+        {% if initial_state %}
+            <script id="__INITIAL_STATE__" type="application/json">{{ initial_state | safe }}</script>
+        {% endif %}
     </head>
     <body class="antialiased">
-        {{ inertia }}
+        <div id="app"></div>
     </body>
 </html>

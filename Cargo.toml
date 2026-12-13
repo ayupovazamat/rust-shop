@@ -30,4 +30,8 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
+[lints.rust]
+#warnings = "allow"
+
+
 #~/.laravel/bin/laravel dev
