@@ -17,7 +17,6 @@ pub async fn register(Valid(input): Valid<RegisterRequest>) -> laravel::Result<J
         return Err(laravel::abort(422)); 
     }
 
-    // ДОБАВЛЕНО: .await перед .map_err(), так как hash::make асинхронная
     let hashed_password = hash::make(&input.password).await.map_err(|_| laravel::abort(500))?;
     
     let user = create!(User {
@@ -45,7 +44,6 @@ pub async fn login(Valid(input): Valid<LoginRequest>) -> laravel::Result<Json<Va
 
     let password_hash = user.password.as_ref().ok_or_else(|| laravel::abort(401))?;
     
-    // ДОБАВЛЕНО: .await (убран .map_err, так как hash::check возвращает просто bool после await)
     let is_valid = hash::check(&input.password, password_hash).await;
     
     if !is_valid {

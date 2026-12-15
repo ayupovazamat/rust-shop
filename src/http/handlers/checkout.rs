@@ -60,94 +60,99 @@ pub async fn initiate(
 pub async fn verify(
     Valid(input): Valid<CheckoutVerifyRequest>,
 ) -> laravel::Result<Json<Value>> {
-    
-    let user = User::query()
+    let db_user = User::query()
         .filter(User::id.eq(input.user_id))
         .first()
         .await?
         .ok_or_else(|| laravel::abort(404))?;
 
-    // 1. Проверяем код из кэша
-    let cache_key = format!("checkout_2fa_{}", user.id);
+    let cache_key = format!("checkout_2fa_{}", db_user.id);
     let cached_code = cache::get::<String>(&cache_key).await?;
     
     if cached_code.as_deref() != Some(&input.code) {
-        return Err(laravel::abort(422).into()); // Неверный или просроченный код
+        return Err(laravel::abort(422).into());
     }
 
-    // 2. Генерируем токен авторизации (в соответствии с паттерном вашего src/http/handlers/auth.rs)
-    let token = format!("web_token_{}", user.id);
+    let token = format!("web_token_{}", db_user.id);
 
-    // 3. Выполняем все действия с БД в одной транзакции
     let order = db::transaction(async |_tx| {
-        // Если это был гость, мигрируем его корзину на нового пользователя
-        if let Some(ref session_id) = input.session_id {
-            let carts = Cart::query()
-                .filter(Cart::session_id.eq(Some(session_id.clone())))
-                .get()
+        // 1. МИГРАЦИЯ КОРЗИНЫ: Переносим товары гостя на пользователя
+        if let Some(ref sid) = input.session_id {
+            let guest_carts = Cart::query()
+                .filter(Cart::session_id.eq(Some(sid.clone())))
+                .filter(Cart::user_id.is_null())
+                .get() // Убран аргумент tx
                 .await?;
-            
-            // Используем макрос update! для безопасного обновления каждой записи
-            for mut cart in carts {
-                update!(cart { user_id: Some(user.id) }).await?;
+
+            for mut cart in guest_carts {
+                // Проверяем, нет ли уже такого товара у пользователя
+                let existing = Cart::query()
+                    .filter(Cart::user_id.eq(Some(db_user.id)))
+                    .filter(Cart::product_id.eq(cart.product_id))
+                    .first() // Убран аргумент tx
+                    .await?;
+
+                if let Some(mut existing_cart) = existing {
+                    existing_cart.quantity += cart.quantity;
+                    update!(existing_cart { quantity: existing_cart.quantity }).await?; // Используем update! вместо save
+                    cart.delete().await?; // Убран аргумент tx
+                } else {
+                    update!(cart { user_id: Some(db_user.id), session_id: None }).await?;
+                }
             }
         }
 
-        // Получаем товары корзины
+        // 2. Получаем итоговую корзину пользователя
         let cart_items = Cart::query()
-            .filter(Cart::user_id.eq(Some(user.id)))
-            .get()
+            .filter(Cart::user_id.eq(Some(db_user.id)))
+            .get() // Убран аргумент tx
             .await?;
 
         if cart_items.is_empty() {
-            return Err(laravel::abort(400).into());
+            return Err(laravel::abort(400).into()); // Исправлено: abort принимает 1 аргумент
         }
 
         let mut total_amount: i64 = 0;
         let mut order_items_data = Vec::new();
 
         for item in &cart_items {
-            // Надежный способ получить товар, избегающий проблем с BelongsTo
             let product = Product::query()
                 .filter(Product::id.eq(item.product_id))
-                .first()
+                .first() // Убран аргумент tx
                 .await?
-                .ok_or_else(|| laravel::abort(404))?;
-                
+                .ok_or_else(|| laravel::abort(404))?; // Исправлено: abort принимает 1 аргумент
+
             let subtotal = product.price * item.quantity;
             total_amount += subtotal;
+
             order_items_data.push((
-                product.id, 
-                product.name.clone(), 
-                product.price, 
-                item.quantity, 
-                subtotal, 
-                item.custom_fields.clone()
+                product.id,
+                product.name.clone(),
+                product.price,
+                item.quantity,
+                subtotal,
+                item.custom_fields.clone(),
             ));
         }
 
-        // Генерация номера заказа
         let timestamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
         let random_part = rand::random::<u32>() % 10000;
         let order_number = format!("ORD-{}-{:04X}", timestamp / 1000, random_part);
 
-        // Создание заказа
         let order = create!(Order {
             order_number: order_number.clone(),
-            user_id: user.id, // <-- Исправлено: передаем u64 напрямую
+            user_id: db_user.id,
             total_amount,
             currency: "RUB".to_string(),
             status: "pending_payment".to_string(),
             payment_method: input.payment_method.clone(),
             payment_status: "pending".to_string(),
             transaction_id: None,
-            // <-- Исправлено: конвертация String в serde_json::Value
-            shipping_address: input.shipping_address.as_ref().map(|s| json!(s)), 
+            shipping_address: input.shipping_address.as_ref().map(|s| json!(s)),
             completed_at: None,
             cancelled_at: None,
         }).await?;
 
-        // Создание позиций заказа
         for (prod_id, prod_name, unit_price, qty, subtotal, custom_fields) in order_items_data {
             create!(OrderItem {
                 order_id: order.id,
@@ -161,25 +166,21 @@ pub async fn verify(
             }).await?;
         }
 
-        // Очистка корзины
-        Cart::query().filter(Cart::user_id.eq(Some(user.id))).delete().await?;
-        if let Some(ref session_id) = input.session_id {
-            Cart::query().filter(Cart::session_id.eq(Some(session_id.clone()))).delete().await?;
-        }
+        // 3. Очистка корзины
+        Cart::query().filter(Cart::user_id.eq(Some(db_user.id))).delete().await?; // Убран аргумент tx
 
         Ok::<_, laravel::Error>(order)
     }).await?;
 
-    // Удаляем код из кэша после успешного использования
     let _ = cache::forget(&cache_key).await;
 
     Ok(Json(json!({
         "success": true,
         "message": "Order created successfully",
-        "token": token, // <-- Возвращаем токен для сохранения на фронтенде
+        "token": token,
         "user": {
-            "id": user.id,
-            "name": user.name,
+            "id": db_user.id,
+            "name": db_user.name,
         },
         "order": {
             "id": order.id,

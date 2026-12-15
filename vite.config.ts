@@ -28,8 +28,21 @@ export default defineConfig({
         vue(),
     ]),
     server: {
-        host: 'test.rustshop.ru',
+        host: 'test.rustshop.ru', // Теперь это заработает, если домен есть в hosts
         port: 5173,
+        strictPort: false,
+        // МАГИЯ ЗДЕСЬ: Проксируем все API-запросы на Rust-бэкенд
+        proxy: {
+            '/api': {
+                target: 'http://test.rustshop.ru:8000',
+                changeOrigin: true,
+                secure: false,
+            },
+            '/storage': {
+                target: 'http://test.rustshop.ru:8000',
+                changeOrigin: true,
+            }
+        },
         watch: { 
             ignored: ['**/storage/**', '**/target/**', '**/database/schema/**'] 
         },

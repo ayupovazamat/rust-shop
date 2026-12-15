@@ -37,9 +37,9 @@ export const useCartStore = defineStore('cart', () => {
   async function addToCart(productId: number, quantity: number = 1) {
     loading.value = true;
     try {
+      
       const token = localStorage.getItem('auth_token');
       const sessionId = getOrCreateSessionId();
-      
       const params = token ? {} : { session_id: sessionId };
       const queryString = new URLSearchParams(params).toString();
       const url = queryString ? `/cart/add/${productId}?${queryString}` : `/cart/add/${productId}`;
@@ -49,6 +49,7 @@ export const useCartStore = defineStore('cart', () => {
       await fetchCart();
     } catch (error: any) {
       alert(error.response?.data?.message || 'Ошибка добавления в корзину');
+      console.error(error)
     } finally {
       loading.value = false;
     }

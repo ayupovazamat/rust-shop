@@ -9,13 +9,10 @@ pub fn routes(route: &mut Router) {
     // Telegram Auth
     route.post("/telegram/auth", telegram::auth);
 
-    // Cart (защищено middleware аутентификации)
-    route.middleware(laravel::auth::Authenticate).group(|route| {
-        route.get("/cart", cart::index);
-        route.post("/cart/add/{product}", cart::add_to_cart);
-        route.put("/cart/update/{product}", cart::update_cart);
-        route.delete("/cart/remove/{product}", cart::remove_from_cart);
-    });
+    route.get("/cart", cart::index);
+    route.post("/cart/add/{product}", cart::add_to_cart);
+    route.put("/cart/update/{product}", cart::update_cart);
+    route.delete("/cart/remove/{product}", cart::remove_from_cart);
 
     // Checkout (2FA) - доступны всем (guest), так как создают пользователя на лету
     route.post("/checkout/initiate", checkout::initiate);
