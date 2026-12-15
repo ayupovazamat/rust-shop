@@ -57,22 +57,13 @@ onMounted(async () => {
 });
 
 const updateQuantity = async (productId: number, newQuantity: number) => {
+  
   if (newQuantity < 1) return;
-  try {
-    await api.put(`/cart/update/${productId}`, { quantity: newQuantity });
-    await cartStore.fetchCart();
-  } catch (error) {
-    console.error('Failed to update cart', error);
-  }
+  await cartStore.updateQuantity(productId, newQuantity);
 };
 
 const removeItem = async (productId: number) => {
-  try {
-    await api.delete(`/cart/remove/${productId}`);
-    await cartStore.fetchCart();
-  } catch (error) {
-    console.error('Failed to remove from cart', error);
-  }
+  await cartStore.removeItem(productId);
 };
 </script>
 

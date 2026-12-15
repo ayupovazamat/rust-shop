@@ -22,7 +22,6 @@ api.interceptors.request.use((config) => {
   if (tgInitData && !config.headers['X-Telegram-Init-Data']) {
     config.headers['X-Telegram-Init-Data'] = tgInitData;
   }
-  
   return config;
 });
 

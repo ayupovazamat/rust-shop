@@ -1,3 +1,4 @@
+<!-- resources/js/App.vue -->
 <template>
   <div class="app-container">
     <!-- Показываем навигацию только если это НЕ Telegram Mini App -->
@@ -7,7 +8,6 @@
     </header>
     
     <main class="app-main">
-      <!-- Сюда будут подгружаться страницы из папки views/ -->
       <router-view v-slot="{ Component }">
         <transition name="fade" mode="out-in">
           <component :is="Component" />
@@ -20,30 +20,44 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
 import { useCartStore } from './stores/cart';
+import { isTelegramMiniApp, getTelegramInitData, initTelegramApp } from './utils/telegram';
+//import api from './api/client'; // Или './utils/http', в зависимости от того, как у вас назван файл
 
-// Простая проверка на TMA
-const isTMA = typeof window !== 'undefined' && !!window.Telegram?.WebApp?.initData;
-
+const isTMA = isTelegramMiniApp();
 const cartStore = useCartStore();
 const cartCount = computed(() => cartStore.count);
 
-onMounted(() => {
+onMounted(async () => {
+  // 1. Инициализируем WebApp (безопасно вызывать всегда, внутри функции есть проверка)
+  initTelegramApp();
+
+  // 2. АВТОЛОГИН ТОЛЬКО внутри Mini App
   if (isTMA) {
-    window.Telegram.WebApp.ready();
-    window.Telegram.WebApp.expand();
+    const initData = getTelegramInitData();
+    if (initData && !localStorage.getItem('auth_token')) {
+      try {
+        const response = await api.post('/telegram/auth', { init_data: initData });
+        if (response.data.success && response.data.token) {
+          localStorage.setItem('auth_token', response.data.token);
+          console.log('✅ Telegram авторизация успешна');
+        }
+      } catch (error) {
+        console.error('❌ TMA Auto-auth failed', error);
+      }
+    }
+  } else {
+    console.log('🌐 Открыто в обычном браузере — Telegram авторизация пропущена');
   }
-  // Загружаем корзину при старте, если есть токен
-  if (localStorage.getItem('auth_token')) {
-    cartStore.fetchCart();
-  }
+
+  // 3. Загружаем корзину (гостевую или пользовательскую)
+  await cartStore.fetchCart();
 });
 </script>
 
 <style lang="scss">
-// Глобальные стили
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: #f5f5f7;
   color: #1d1d1f;
 }
@@ -65,9 +79,7 @@ body {
     text-decoration: none;
     color: #1d1d1f;
     font-weight: 600;
-    &.router-link-exact-active {
-      color: #007aff;
-    }
+    &.router-link-exact-active { color: #007aff; }
   }
 }
 
@@ -79,11 +91,6 @@ body {
   width: 100%;
 }
 
-// Анимация переходов между страницами
-.fade-enter-active, .fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-.fade-enter-from, .fade-leave-to {
-  opacity: 0;
-}
+.fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

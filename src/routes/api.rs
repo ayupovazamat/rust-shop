@@ -1,7 +1,7 @@
 // src/routes/api.rs
 use laravel::prelude::*;
 use serde_json::json;
-use crate::http::handlers::{cart, telegram, checkout}; // <-- Добавлены telegram и checkout
+use crate::http::handlers::{cart, telegram, checkout, product}; // <-- Добавлены telegram и checkout
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
@@ -9,6 +9,9 @@ pub fn routes(route: &mut Router) {
     // Telegram Auth
     route.post("/telegram/auth", telegram::auth);
 
+    route.get("/products", product::index);
+    route.get("/products/{product}", product::show);
+    
     route.get("/cart", cart::index);
     route.post("/cart/add/{product}", cart::add_to_cart);
     route.put("/cart/update/{product}", cart::update_cart);
